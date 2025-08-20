@@ -517,7 +517,8 @@ def create_summary_table_visualization(dataframes, charts_dir):
             pgvector_val = size_df[size_df["database"] == "PGVector"].iloc[0, -1]
             
             # Calculate ratio and determine winner
-            ratio = pgvector_val / chroma_val if chroma_val > 0 else float('inf')
+            # REVERSED: Now using Chroma/PGVector ratio so values > 1 mean PGVector is better
+            ratio = chroma_val / pgvector_val if pgvector_val > 0 else float('inf')
             
             # For all metrics, lower is better
             winner = "ChromaDB" if chroma_val < pgvector_val else "PGVector"
@@ -545,7 +546,7 @@ def create_summary_table_visualization(dataframes, charts_dir):
     # Create the table with improved formatting
     table = ax.table(
         cellText=[[row[0], f"{row[1]:.2f}", f"{row[2]:.2f}", row[3], row[4], row[5]] for row in table_data],
-        colLabels=["Metric", "ChromaDB", "PGVector", "Ratio (PG/Chroma)", "Winner", "Difference"],
+        colLabels=["Metric", "ChromaDB", "PGVector", "Ratio (Chroma/PG)", "Winner", "Difference"],
         cellLoc='center',
         loc='center',
         cellColours=[
@@ -582,7 +583,7 @@ def create_summary_table_visualization(dataframes, charts_dir):
     # Add a note explaining the table
     plt.figtext(0.5, 0.01, 
                "Note: For all metrics, lower values are better.\n"
-               "Ratio shows PGVector/ChromaDB, so values > 1 mean ChromaDB is better.", 
+               "Ratio shows ChromaDB/PGVector, so values > 1 mean PGVector is better.", 
                ha='center', fontsize=12, bbox=dict(boxstyle="round,pad=0.5", facecolor='white', alpha=0.8))
     
     plt.tight_layout()
@@ -594,7 +595,7 @@ def create_absolute_radar_chart(dataframes, charts_dir):
     
     # Prepare data for radar chart
     categories = []
-    ratio_values = []  # PGVector/ChromaDB ratio
+    ratio_values = []  # ChromaDB/PGVector ratio (REVERSED)
     better_db = []  # Which DB is better for each metric
     
     # Insertion time ratio
@@ -606,12 +607,12 @@ def create_absolute_radar_chart(dataframes, charts_dir):
         chroma_time = size_df[size_df["database"] == "ChromaDB"]["time_seconds"].values[0]
         pgvector_time = size_df[size_df["database"] == "PGVector"]["time_seconds"].values[0]
         
-        # Calculate ratio (PGVector/ChromaDB)
-        ratio = pgvector_time / chroma_time if chroma_time > 0 else float('inf')
+        # Calculate ratio (ChromaDB/PGVector) - REVERSED
+        ratio = chroma_time / pgvector_time if pgvector_time > 0 else float('inf')
         
         categories.append("Insertion Time")
         ratio_values.append(ratio)
-        better_db.append("ChromaDB" if ratio > 1 else "PGVector")
+        better_db.append("PGVector" if ratio > 1 else "ChromaDB")
     
     # Query time ratio
     if "query" in dataframes:
@@ -622,12 +623,12 @@ def create_absolute_radar_chart(dataframes, charts_dir):
         chroma_time = size_df[size_df["database"] == "ChromaDB"]["time_seconds"].values[0]
         pgvector_time = size_df[size_df["database"] == "PGVector"]["time_seconds"].values[0]
         
-        # Calculate ratio (PGVector/ChromaDB)
-        ratio = pgvector_time / chroma_time if chroma_time > 0 else float('inf')
+        # Calculate ratio (ChromaDB/PGVector) - REVERSED
+        ratio = chroma_time / pgvector_time if pgvector_time > 0 else float('inf')
         
         categories.append("Query Time")
         ratio_values.append(ratio)
-        better_db.append("ChromaDB" if ratio > 1 else "PGVector")
+        better_db.append("PGVector" if ratio > 1 else "ChromaDB")
     
     # Memory usage ratio
     if "memory" in dataframes:
@@ -638,12 +639,12 @@ def create_absolute_radar_chart(dataframes, charts_dir):
         chroma_memory = size_df[size_df["database"] == "ChromaDB"]["memory_mb"].values[0]
         pgvector_memory = size_df[size_df["database"] == "PGVector"]["memory_mb"].values[0]
         
-        # Calculate ratio (PGVector/ChromaDB)
-        ratio = pgvector_memory / chroma_memory if chroma_memory > 0 else float('inf')
+        # Calculate ratio (ChromaDB/PGVector) - REVERSED
+        ratio = chroma_memory / pgvector_memory if pgvector_memory > 0 else float('inf')
         
         categories.append("Memory Usage")
         ratio_values.append(ratio)
-        better_db.append("ChromaDB" if ratio > 1 else "PGVector")
+        better_db.append("PGVector" if ratio > 1 else "ChromaDB")
     
     # CPU usage ratio
     if "cpu" in dataframes:
@@ -654,19 +655,19 @@ def create_absolute_radar_chart(dataframes, charts_dir):
         chroma_cpu = size_df[size_df["database"] == "ChromaDB"]["cpu_percent"].values[0]
         pgvector_cpu = size_df[size_df["database"] == "PGVector"]["cpu_percent"].values[0]
         
-        # Calculate ratio (PGVector/ChromaDB)
-        ratio = pgvector_cpu / chroma_cpu if chroma_cpu > 0 else float('inf')
+        # Calculate ratio (ChromaDB/PGVector) - REVERSED
+        ratio = chroma_cpu / pgvector_cpu if pgvector_cpu > 0 else float('inf')
         
         categories.append("CPU Usage")
         ratio_values.append(ratio)
-        better_db.append("ChromaDB" if ratio > 1 else "PGVector")
+        better_db.append("PGVector" if ratio > 1 else "ChromaDB")
     
     # Create bar chart for ratios
     if categories:
         plt.figure(figsize=(12, 8))
         
-        # Create bars
-        bars = plt.bar(categories, ratio_values, color=['green' if db == "ChromaDB" else 'red' for db in better_db])
+        # Create bars with updated colors (red for ChromaDB better, green for PGVector better)
+        bars = plt.bar(categories, ratio_values, color=['green' if db == "PGVector" else 'red' for db in better_db])
         
         # Add a horizontal line at y=1 (equal performance)
         plt.axhline(y=1, color='black', linestyle='--', alpha=0.7)
@@ -683,13 +684,13 @@ def create_absolute_radar_chart(dataframes, charts_dir):
                     f'{db} better', ha='center', va='bottom', 
                     fontsize=10, rotation=90, color='white')
         
-        plt.ylabel('Ratio (PGVector / ChromaDB)')
-        plt.title('Performance Ratio: PGVector vs ChromaDB\n(Higher ratio means ChromaDB is better)', fontsize=16)
+        plt.ylabel('Ratio (ChromaDB / PGVector)')
+        plt.title('Performance Ratio: ChromaDB vs PGVector\n(Higher ratio means PGVector is better)', fontsize=16)
         
         # Add explanation
         plt.figtext(0.5, 0.01, 
-                   "Note: Bars above 1.0 mean ChromaDB performs better.\n"
-                   "Bars below 1.0 mean PGVector performs better.", 
+                   "Note: Bars above 1.0 mean PGVector performs better.\n"
+                   "Bars below 1.0 mean ChromaDB performs better.", 
                    ha='center', fontsize=12, bbox=dict(boxstyle="round,pad=0.5", facecolor='white', alpha=0.8))
         
         plt.grid(axis='y', linestyle='--', alpha=0.7)
